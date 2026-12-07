@@ -130,7 +130,7 @@ async fn start(
     tokio::spawn(async move {
         let result = app
             .search
-            .run(&username, Some(&app.cache), true, |_| Ok(()))
+            .run(&username, Some(&app.cache), true, |_| {}, |_| Ok(()))
             .await;
         let mut state = app.state.lock().await;
         if let Err(error) = result {

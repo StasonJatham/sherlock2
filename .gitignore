@@ -1,3 +1,5 @@
 /target/
 /.bench-venv/
 /scripts/__pycache__/
+/.sherlock2-latency-ms.json
+/.sherlock2-latency-ms.lock

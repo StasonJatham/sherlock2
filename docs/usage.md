@@ -64,7 +64,19 @@ its location.
 
 ## Lookup speed
 
-Sherlock2 defaults to 16 concurrent jobs and a 15-second request timeout.
+Sherlock2 defaults to 64 concurrent jobs and a 15-second request timeout.
+After two seconds, a check can move to the background to open a slot for
+another site. The default allows 54 regular checks and up to 10 background
+checks. Smaller `--jobs` values reserve up to one fifth of slots for background
+checks, with a maximum of 10. The job limit includes both queues.
+
+Sherlock2 uses recent per-site lookup durations to prioritize faster sites on
+later runs. It records a weighted average in milliseconds in
+`.sherlock2-latency-ms.json` in the project directory when run from a checkout.
+Installed use elsewhere stores it in the cache directory. An explicit
+`SHERLOCK_CACHE_DIR` also directs timing data to that cache. Skipped checks and
+cached results do not update timings.
+
 Use `--jobs 4` to lower resource use or `--timeout 60` for slower providers.
 A timed-out check is inconclusive.
 

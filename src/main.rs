@@ -22,6 +22,7 @@ mod report;
 mod result_cache;
 mod rule_sync;
 mod search;
+mod timing;
 
 use anyhow::{Context, Result, ensure};
 use clap::{Parser, ValueEnum};
@@ -153,7 +154,7 @@ struct Args {
     upstream_defaults: bool,
     #[arg(long, default_value = "15", value_parser = parse_timeout, help = "Request timeout in seconds, including fractional seconds")]
     timeout: Duration,
-    #[arg(long, default_value_t = 16, value_parser = clap::value_parser!(u32).range(1..=64), help = "Maximum concurrent requests")]
+    #[arg(long, default_value_t = 64, value_parser = clap::value_parser!(u32).range(1..=64), help = "Maximum concurrent requests")]
     jobs: u32,
     #[arg(long, value_enum, default_value = "text", help = "Report format")]
     format: Format,
@@ -516,27 +517,33 @@ async fn run(args: Args) -> Result<()> {
         let mut exports = legacy::Exports::new(paths)?;
         let mut found = 0;
         progress
-            .watch(search.run(username, cache.as_ref(), false, |finding| {
-                progress.advance(finding.verdict == Verdict::Skipped);
-                found += usize::from(finding.verdict == Verdict::Found);
-                report.dump(finding)?;
-                if !only_found || finding.verdict == Verdict::Found {
-                    progress.clear();
-                    report.record(finding)?;
-                    if show_progress {
-                        report.flush_text()?;
+            .watch(search.run(
+                username,
+                cache.as_ref(),
+                false,
+                |background| progress.set_background(background),
+                |finding| {
+                    progress.advance(finding.verdict == Verdict::Skipped);
+                    found += usize::from(finding.verdict == Verdict::Found);
+                    report.dump(finding)?;
+                    if !only_found || finding.verdict == Verdict::Found {
+                        progress.clear();
+                        report.record(finding)?;
+                        if show_progress {
+                            report.flush_text()?;
+                        }
                     }
-                }
-                if args.browse
-                    && finding.verdict == Verdict::Found
-                    && let Some(url) = &finding.url
-                    && let Err(error) = open::that_detached(url.as_str())
-                {
-                    progress.clear();
-                    eprintln!("{}: could not open browser: {error}", finding.site);
-                }
-                exports.record(finding, args.print_all)
-            }))
+                    if args.browse
+                        && finding.verdict == Verdict::Found
+                        && let Some(url) = &finding.url
+                        && let Err(error) = open::that_detached(url.as_str())
+                    {
+                        progress.clear();
+                        eprintln!("{}: could not open browser: {error}", finding.site);
+                    }
+                    exports.record(finding, args.print_all)
+                },
+            ))
             .await?;
         progress.finish();
         exports.finish(found)?;
@@ -559,7 +566,7 @@ mod tests {
     #[test]
     fn default_lookup_bounds() {
         let args = Args::try_parse_from(["sherlock2", "alice"]).unwrap();
-        assert_eq!(args.jobs, 16);
+        assert_eq!(args.jobs, 64);
         assert_eq!(args.timeout, Duration::from_secs(15));
     }
 

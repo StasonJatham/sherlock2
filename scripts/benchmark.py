@@ -15,7 +15,7 @@ from collections import Counter
 def measure(command, directory):
     with tempfile.TemporaryFile() as output:
         start = time.perf_counter()
-        env = {**os.environ, "NO_PROXY": "127.0.0.1", "no_proxy": "127.0.0.1"}
+        env = {**os.environ, "NO_PROXY": "127.0.0.1", "no_proxy": "127.0.0.1", "SHERLOCK_CACHE_DIR": str(directory)}
         child = subprocess.Popen(
             command, cwd=directory, stdout=output, stderr=subprocess.STDOUT, env=env
         )
