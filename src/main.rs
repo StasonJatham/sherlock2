@@ -149,7 +149,7 @@ struct Args {
     nsfw: bool,
     #[arg(
         long,
-        help = "Include upstream exclusion entries, including with --upstream-defaults"
+        help = "Include rules flagged as unreliable or disabled by their source"
     )]
     ignore_exclusions: bool,
     #[arg(long, help = "Use upstream's default site filtering")]
@@ -403,12 +403,15 @@ async fn run(args: Args) -> Result<()> {
         );
     }
     if args.upstream_defaults && args.site.is_empty() {
-        sites.retain(|site| {
-            site.source.is_none()
-                && (args.nsfw || !site.nsfw)
-                && (args.local || args.ignore_exclusions || !site.upstream_excluded)
-        });
+        sites.retain(|site| site.source.is_none() && (args.nsfw || !site.nsfw));
         ensure!(!sites.is_empty(), "no sites selected");
+    }
+    if !args.ignore_exclusions {
+        sites.retain(|site| !site.upstream_excluded);
+        ensure!(
+            !sites.is_empty(),
+            "all selected rules were flagged by their source. Use --ignore-exclusions to include them"
+        );
     }
     if args.list_sites {
         let mut output = BufWriter::new(io::stdout().lock());

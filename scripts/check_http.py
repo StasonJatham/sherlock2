@@ -34,7 +34,10 @@ def main():
         thread.start()
         fixture = f"http://127.0.0.1:{profiles.server_port}"
         catalog = Path(work) / "sites.json"
-        catalog.write_text(json.dumps({'"Example"': {"url": fixture + "/{}", "errorType": "status_code"}}))
+        catalog.write_text(json.dumps({
+            '"Example"': {"url": fixture + "/{}", "errorType": "status_code"},
+            "Discord.bio": {"url": fixture + "/excluded/{}", "errorType": "status_code"},
+        }))
         env = dict(os.environ, SHERLOCK_CACHE_DIR=work)
         command = [binary, "--site-data", catalog, "--timeout", "8"]
 
@@ -107,6 +110,12 @@ def main():
             with cli("alice", "--no-cache") as fresh:
                 assert output(fresh)[0]["verdict"] == "found"
             assert seen == ["/alice", "/absent", "/alice"]
+            with cli("alice", "--ignore-exclusions") as opted_in:
+                assert {row["site"]: row["upstream_excluded"] for row in output(opted_in)} == {
+                    '"Example"': False,
+                    "Discord.bio": True,
+                }
+            assert sorted(seen[3:]) == ["/alice", "/excluded/alice"]
         finally:
             release.set()
             api.terminate()

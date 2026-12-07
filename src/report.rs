@@ -5,6 +5,9 @@ use std::io::{self, BufWriter, Write};
 
 type Destination<'a> = Box<dyn Write + 'a>;
 
+const DISCORD_USERNAME_CHECK: &str =
+    "https://discord.com/api/v9/unique-username/username-attempt-unauthed";
+
 pub(crate) struct Report<'a>(Output<'a>);
 
 enum Output<'a> {
@@ -85,6 +88,7 @@ impl<'a> Report<'a> {
                     write!(writer, " [{:.0}ms]", elapsed * 1000.0)?;
                 }
                 let message = match finding.verdict {
+                    Verdict::Found if url == DISCORD_USERNAME_CHECK => "username taken",
                     Verdict::Found => url,
                     Verdict::NotFound => "Not Found!",
                     Verdict::Skipped => finding
@@ -98,7 +102,7 @@ impl<'a> Report<'a> {
                     write!(writer, " [HTTP {status}]")?;
                 }
                 if finding.upstream_excluded {
-                    write!(writer, "\tupstream exclusion")?;
+                    write!(writer, " [Warning: this rule may return false matches]")?;
                 }
                 if finding.nsfw {
                     write!(writer, "\tNSFW")?;
@@ -236,6 +240,31 @@ mod tests {
             upstream_excluded: false,
             nsfw: false,
         }
+    }
+
+    #[test]
+    fn text_explains_discord_and_warns_about_flagged_rules() {
+        let discord = Finding {
+            site: "Discord (User)".into(),
+            url: Some(url::Url::parse(DISCORD_USERNAME_CHECK).unwrap()),
+            ..finding()
+        };
+        let flagged = Finding {
+            upstream_excluded: true,
+            ..finding()
+        };
+        let mut output = Vec::new();
+        let mut report = Report::text(Box::new(&mut output), false, false);
+        report.record(&discord).unwrap();
+        report.record(&flagged).unwrap();
+        report.finish().unwrap();
+        assert_eq!(
+            String::from_utf8(output).unwrap(),
+            concat!(
+                "[+] Discord (User): username taken\n",
+                "[+] Example: https://example.test/alice [Warning: this rule may return false matches]\n"
+            )
+        );
     }
 
     #[test]

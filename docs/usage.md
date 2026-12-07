@@ -51,10 +51,12 @@ sherlock2 example --site '{username}.com' --print-all
 sherlock2 example --site anilist.co --browser /path/to/chromium --print-all
 ```
 
-All applicable username rules are enabled by default, including adult sites and
-upstream false-positive exclusions. JSON and CSV carry the `nsfw` and
-`upstream_excluded` flags. A lookup honors the site's input format. Use
-`--site` or `--local` to narrow a large lookup.
+Default scans include applicable username rules, including adult sites, and
+skip rules flagged by their source. Use `--ignore-exclusions` to include
+flagged rules. Text reports warn about possible false matches, and JSON and
+CSV expose the `upstream_excluded` and `nsfw` flags. The `Discord (User)` text
+result says `username taken` when Discord reports the name is unavailable.
+Use `--site` or `--local` to narrow a large lookup.
 
 The bundled [site catalog](../data/sites.json) comes from Sherlock commit
 `8d04b63`. The bundled [exclusion list](../data/exclusions.txt) is pinned
@@ -130,12 +132,12 @@ sherlock2 user1 --local --site GitHub --dump-response
 | `--no-color` | Disable terminal colors |
 | `--browse`, `-b` | Open candidate profiles in the system default browser |
 | `--local`, `-l` | Force the bundled rules without refreshing |
-| `--nsfw`, `--ignore-exclusions` | Include these site groups when using `--upstream-defaults` |
+| `--nsfw` | Include adult sites when using `--upstream-defaults` |
+| `--ignore-exclusions` | Include rules flagged by their source, even with an explicit `--site` |
 
-This port selects all applicable username rules by default. Use `--upstream-defaults` to
-apply upstream's default Sherlock-only site filtering. Explicit `--site` selections remain
-available under either policy. Results can arrive in completion order because
-profile checks run concurrently.
+Use `--upstream-defaults` to apply upstream's default Sherlock-only site
+filtering. Explicit `--site` selections remain available under either policy.
+Results can arrive in completion order because profile checks run concurrently.
 
 ## Input limits
 

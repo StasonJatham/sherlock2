@@ -14,7 +14,7 @@ sherlock2 USERNAME --format json --print-all
 sherlock2 USERNAME --format json --print-all --no-cache
 ```
 
-Omit `--site` to search all applicable rules in the available catalogs. Repeat `--site` to limit the search when the request names specific sites. Run `--list-sites` to discover exact site names. Use `--offline` to avoid refreshing rules while still querying providers. Use `--no-cache` to force a fresh lookup when freshness matters.
+Omit `--site` to search all applicable rules in the available catalogs. Rules flagged by their source are skipped by default. Use `--ignore-exclusions` to include them. Repeat `--site` to limit the search when the request names specific sites. Run `--list-sites` to discover exact site names. Use `--offline` to avoid refreshing rules while still querying providers. Use `--no-cache` to force a fresh lookup when freshness matters.
 
 Prefer JSON when you need evidence or per-site outcomes. Use `--pipe` for candidate URLs alone. It omits sites that produced other outcomes.
 
@@ -42,9 +42,9 @@ Repeated starts reuse an active job or a cached result. CLI and API share a cach
 
 | CLI verdict | Meaning |
 | --- | --- |
-| `found` | Rule evidence suggests a public profile exists at this URL. A username match does not establish who owns the profile. |
+| `found` | The site returned the rule's positive signal. A username match does not establish who owns the profile. |
 | `not_found` | The site returned the rule's absence signal at lookup time. |
 | `inconclusive` | The available response was insufficient. Read `detail` and `http_status` for rate limits, challenges, network errors, or missing detection support. |
 | `skipped` | The identifier did not fit the rule's requirements. Read `detail` for the reason. |
 
-Report matches as candidates with their site and URL. Flag `upstream_excluded` entries as known false-positive risks, and inspect `nsfw` before sharing links. An empty API result means no candidates were returned. Use CLI JSON to distinguish misses from blocked, skipped, or inconclusive checks.
+Report matches as candidates with their site and profile URL when available. For `Discord (User)`, report `username taken`. Its URL is the username availability endpoint, and the result gives no evidence of account ownership. Flag `upstream_excluded` entries as possible false positives, and inspect `nsfw` before sharing links. An empty API result means no candidates were returned. Use CLI JSON to distinguish misses from blocked, skipped, or inconclusive checks.
