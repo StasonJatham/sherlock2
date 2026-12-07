@@ -136,6 +136,13 @@ impl<'a> Report<'a> {
         Ok(())
     }
 
+    pub(crate) fn flush_text(&mut self) -> Result<()> {
+        if let Output::Text { writer, .. } = &mut self.0 {
+            writer.flush()?;
+        }
+        Ok(())
+    }
+
     pub(crate) fn text_notice(&mut self, notice: std::fmt::Arguments<'_>) -> Result<()> {
         if let Output::Text { writer, .. } = &mut self.0 {
             writeln!(writer, "{notice}")?;

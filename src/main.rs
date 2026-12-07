@@ -17,6 +17,7 @@ mod catalog_import;
 mod legacy;
 mod output_file;
 mod probe;
+mod progress;
 mod report;
 mod result_cache;
 mod rule_sync;
@@ -295,22 +296,35 @@ async fn run(args: Args) -> Result<()> {
         !args.pipe || args.format == Format::Text,
         "--pipe requires text output"
     );
-    let custom = if args.local {
-        None
-    } else if let Some(source) = args.json_source.as_deref() {
-        let catalog_client = client(Duration::from_secs(30), Policy::limited(5), None)?;
-        Some(rule_sync::load_catalog(source, &catalog_client).await?)
-    } else {
-        args.site_data
-            .as_deref()
-            .map(|path| catalog::read_limited(path, catalog::MAX_CATALOG_BYTES))
-            .transpose()?
-    };
-    let snapshot = if custom.is_none() && !args.local {
-        rule_sync::load(!args.offline && !args.list_sites, args.sync_rules).await?
-    } else {
-        None
-    };
+    let show_progress = args.format == Format::Text
+        && !args.pipe
+        && !args.dump_response
+        && args.http.is_none()
+        && !args.list_sites
+        && !args.sync_rules
+        && io::stderr().is_terminal();
+    let loading = progress::Progress::new(show_progress, None);
+    let (custom, snapshot) = loading
+        .watch(async {
+            let custom = if args.local {
+                None
+            } else if let Some(source) = args.json_source.as_deref() {
+                let catalog_client = client(Duration::from_secs(30), Policy::limited(5), None)?;
+                Some(rule_sync::load_catalog(source, &catalog_client).await?)
+            } else {
+                args.site_data
+                    .as_deref()
+                    .map(|path| catalog::read_limited(path, catalog::MAX_CATALOG_BYTES))
+                    .transpose()?
+            };
+            let snapshot = if custom.is_none() && !args.local {
+                rule_sync::load(!args.offline && !args.list_sites, args.sync_rules).await?
+            } else {
+                None
+            };
+            Ok::<_, anyhow::Error>((custom, snapshot))
+        })
+        .await?;
     if args.sync_rules {
         if let Some(snapshot) = snapshot {
             println!("Upstream rules synchronized");
@@ -495,25 +509,36 @@ async fn run(args: Args) -> Result<()> {
     let mut total_found = 0;
     for (username, paths) in names.iter().zip(per_user) {
         report.text_notice(format_args!("[*] Checking username {username} on:\n"))?;
+        let progress = progress::Progress::new(show_progress, Some(search.sites.len()));
+        if show_progress {
+            report.flush_text()?;
+        }
         let mut exports = legacy::Exports::new(paths)?;
         let mut found = 0;
-        search
-            .run(username, cache.as_ref(), false, |finding| {
+        progress
+            .watch(search.run(username, cache.as_ref(), false, |finding| {
+                progress.advance(finding.verdict == Verdict::Skipped);
                 found += usize::from(finding.verdict == Verdict::Found);
                 report.dump(finding)?;
                 if !only_found || finding.verdict == Verdict::Found {
+                    progress.clear();
                     report.record(finding)?;
+                    if show_progress {
+                        report.flush_text()?;
+                    }
                 }
                 if args.browse
                     && finding.verdict == Verdict::Found
                     && let Some(url) = &finding.url
                     && let Err(error) = open::that_detached(url.as_str())
                 {
+                    progress.clear();
                     eprintln!("{}: could not open browser: {error}", finding.site);
                 }
                 exports.record(finding, args.print_all)
-            })
+            }))
             .await?;
+        progress.finish();
         exports.finish(found)?;
         total_found += found;
     }
