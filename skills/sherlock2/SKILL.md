@@ -1,0 +1,50 @@
+---
+name: sherlock2
+description: Use Sherlock2 to check public profiles by username through its Rust CLI or local HTTP API. Interpret candidate matches, missing profiles, skipped checks, and inconclusive results.
+---
+
+# Sherlock2
+
+Use the `sherlock` executable. From a repository checkout the release binary is `target/release/sherlock` on macOS and Linux, or `target\release\sherlock.exe` on Windows.
+
+## CLI
+
+```sh
+sherlock USERNAME --site GitHub --format json --print-all
+sherlock USERNAME --format json --print-all --no-cache
+```
+
+Start with the sites relevant to the request. Repeat `--site` to select more sites, or omit it to use the available catalog. Run `--list-sites` to discover exact site names. Use `--offline` to avoid refreshing rules while still querying providers. Use `--no-cache` to force a fresh lookup when freshness matters.
+
+Prefer JSON when you need evidence or per-site outcomes. Use `--pipe` for candidate URLs alone. It omits sites that produced other outcomes.
+
+## Local HTTP API
+
+```sh
+sherlock --http 8080
+```
+
+Start the server separately. Submit one literal username as a URL-encoded query parameter.
+
+```sh
+curl -sS -G --data-urlencode 'username=USERNAME' http://127.0.0.1:8080/start
+curl -sS -G --data-urlencode 'username=USERNAME' http://127.0.0.1:8080/result
+```
+
+- `200 complete` returns candidate matches as site and URL pairs.
+- `202 running` means the job is in progress. Poll `/result` about once a second.
+- `404 missing` on `/result` means there is no active or cached job for that username. Use `/start` when a lookup is wanted.
+- `429` on `/start` means the server is working on a different username. Wait before retrying.
+
+Repeated starts reuse an active job or a cached result. CLI and API share a cache with a 15-minute TTL. Read [OpenAPI](../../docs/openapi.json) for the full response contract.
+
+## Interpret results
+
+| CLI verdict | Meaning |
+| --- | --- |
+| `found` | Rule evidence suggests a public profile exists at this URL. A username match does not establish who owns the profile. |
+| `not_found` | The site returned the rule's absence signal at lookup time. |
+| `inconclusive` | The available response was insufficient. Read `detail` and `http_status` for rate limits, challenges, network errors, or missing detection support. |
+| `skipped` | The identifier did not fit the rule's requirements. Read `detail` for the reason. |
+
+Report matches as candidates with their site and URL. Flag `upstream_excluded` entries as known false-positive risks, and inspect `nsfw` before sharing links. An empty API result means no candidates were returned. Use CLI JSON to distinguish misses from blocked, skipped, or inconclusive checks.
