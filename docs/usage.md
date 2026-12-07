@@ -114,4 +114,3 @@ the catalog, regular expressions, TLS, and the HTTP runtime.
 Report destinations are checked before profile requests begin. Each file
 is staged in its destination directory and replaced only after that report
 has been written successfully.
-
