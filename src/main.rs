@@ -598,6 +598,8 @@ mod tests {
             "-l",
             "--timeout",
             "0.5",
+            "--jobs",
+            "4",
             "--print-found",
             "--print-all",
             "--csv",
