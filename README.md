@@ -9,7 +9,7 @@ A measured sync produced **17,224 deduplicated catalog entries**. See [rule cove
 With Git and Rust installed, run this in Bash or Zsh on macOS or Linux:
 
 ```sh
-installer=$(curl -fsSL https://raw.githubusercontent.com/StasonJatham/sherlock2/refs/heads/main/scripts/install.sh) && eval "$installer"
+installer=$(curl -fsSL https://raw.githubusercontent.com/StasonJatham/sherlock2/557b2a39ce31/scripts/install.sh) && eval "$installer"
 sherlock2 NAME
 ```
 
