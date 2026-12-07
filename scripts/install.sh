@@ -58,23 +58,16 @@ install_sherlock2() {
     if [ -n "${SHERLOCK2_SOURCE_DIR:-}" ]; then
         manifest="$SHERLOCK2_SOURCE_DIR/Cargo.toml"
         target="${CARGO_TARGET_DIR:-$SHERLOCK2_SOURCE_DIR/target}"
+        cargo build --locked --release --manifest-path "$manifest" --target-dir "$target"
+        binary="$target/release/sherlock2"
     else
-        mkdir "$work/source"
-        curl -fsSL "https://github.com/$repository/archive/$ref.tar.gz" -o "$work/source.tar.gz"
-        tar -xzf "$work/source.tar.gz" -C "$work/source"
-        set -- "$work"/source/*/Cargo.toml
-        if [ "$#" -ne 1 ] || [ ! -f "$1" ]; then
-            printf '%s\n' 'The GitHub archive did not contain a single Rust project.' >&2
-            return 1
-        fi
-        manifest=$1
-        target="$work/target"
+        cargo install --locked --git "https://github.com/$repository.git"             --rev "$ref" --bin sherlock2 --root "$work/install" --target-dir "$work/target"
+        binary="$work/install/bin/sherlock2"
     fi
-    cargo build --locked --release --manifest-path "$manifest" --target-dir "$target"
     mkdir -p "$destination"
     destination=$(cd "$destination" && pwd -P)
     staged=$(mktemp "$destination/.crt-sh.XXXXXX")
-    install -m 755 "$target/release/sherlock2" "$staged"
+    install -m 755 "$binary" "$staged"
     mv -f "$staged" "$destination/sherlock2"
     configure_path
     printf 'Installed %s\n' "$destination/sherlock2"
