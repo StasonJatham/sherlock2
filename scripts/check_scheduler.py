@@ -48,14 +48,14 @@ def main():
             }))
             command = [
                 "target/release/sherlock2", "--site-data", str(path),
-                "--no-cache", "--format", "json", "--jobs", "15", "example",
+                "--no-cache", "--format", "json", "example",
             ]
             env = dict(os.environ, SHERLOCK_CACHE_DIR=work)
 
             def scan():
                 results = json.loads(subprocess.check_output(command, env=env, timeout=15))
                 assert len(results) == 24 and all(result["verdict"] == "found" for result in results)
-                assert peak <= 15
+                assert peak <= 22
 
             scan()
             first_fast = min(t for t, i, event in events if i >= 12 and event == "start")

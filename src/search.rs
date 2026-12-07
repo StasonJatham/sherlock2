@@ -10,7 +10,9 @@ use std::{future::pending, time::Duration};
 use tokio::time::{Instant, sleep_until};
 
 const SLOW_AFTER: Duration = Duration::from_secs(2);
+const DEFAULT_FOREGROUND: usize = 12;
 const MAX_BACKGROUND: usize = 10;
+pub(crate) const DEFAULT_JOBS: u32 = (DEFAULT_FOREGROUND + MAX_BACKGROUND) as u32;
 
 struct Active {
     index: usize,
@@ -68,7 +70,7 @@ impl Search {
         let mut queue: Vec<_> = self.sites.iter().enumerate().collect();
         queue.sort_by_cached_key(|(_, site)| timing.priority(site));
         let mut queue = queue.into_iter().peekable();
-        let reserve = MAX_BACKGROUND.min(self.jobs / 5);
+        let reserve = MAX_BACKGROUND.min(self.jobs.saturating_sub(DEFAULT_FOREGROUND));
         let foreground = self.jobs - reserve;
         let mut active = Vec::<Active>::with_capacity(self.jobs);
         let mut results = FuturesUnordered::new();

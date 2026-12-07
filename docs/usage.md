@@ -64,11 +64,11 @@ its location.
 
 ## Lookup speed
 
-Sherlock2 defaults to 12 regular checks, up to 3 background checks, and a 15-second request timeout.
+Sherlock2 defaults to 12 regular checks, up to 10 slow background checks, and a 15-second request timeout.
 After two seconds, a check can move to the background to open a slot for
-another site. The default allows up to 15 concurrent checks.
-Set `--jobs` to a total of up to 100. It reserves up to one fifth of those
-slots for background checks, with a maximum of 10.
+another site. The default allows up to 22 concurrent checks.
+Set `--jobs` to a total of up to 100. The scheduler reserves up to 10 slots
+for slow checks from the part of that budget above 12.
 
 Sherlock2 uses recent per-site lookup durations to prioritize faster sites on
 later runs. It records a weighted average in milliseconds in
