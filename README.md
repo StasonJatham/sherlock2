@@ -10,10 +10,10 @@ Install with Rust and Cargo, then try a lookup.
 
 ```sh
 cargo install --git https://github.com/StasonJatham/sherlock2 --locked
-sherlock sherlock-project --site GitHub
+sherlock2 sherlock-project --site GitHub
 ```
 
-Use `--format json` for structured findings, `--pipe` for matching URLs, and `--sync-rules` to refresh the catalogs. Run `sherlock --http` to start the local API at `127.0.0.1:8080`. [CLI reference](docs/usage.md) · [OpenAPI](docs/openapi.json) · [Agent skill](skills/sherlock2/SKILL.md)
+Use `--format json` for structured findings, `--pipe` for matching URLs, and `--sync-rules` to refresh the catalogs. Run `sherlock2 --http` to start the local API at `127.0.0.1:8080`. [CLI reference](docs/usage.md) · [OpenAPI](docs/openapi.json) · [Agent skill](skills/sherlock2/SKILL.md)
 
 ## Benchmarks
 

@@ -118,7 +118,7 @@ cargo build --workspace --release --locked
 baseline=/path/to/baseline/sherlock
 snapshot=/path/to/pinned/rules.json
 
-for binary in "$baseline" target/release/sherlock; do
+for binary in "$baseline" target/release/sherlock2; do
   python3 scripts/benchmark_paths.py "$binary" --snapshot "$snapshot" --rounds 20
   for size in 17224 24000; do
     python3 scripts/benchmark_paths.py "$binary" --snapshot "$snapshot" \
@@ -140,9 +140,9 @@ clang -dynamiclib -O2 scripts/count_allocations.c -o /tmp/sherlock-counters.dyli
 scope="$(mktemp -d)"
 cp "$snapshot" "$scope/rules.json"
 SHERLOCK_CACHE_DIR="$scope" DYLD_INSERT_LIBRARIES=/tmp/sherlock-counters.dylib \
-  target/release/sherlock --offline --list-sites >/dev/null
+  target/release/sherlock2 --offline --list-sites >/dev/null
 SHERLOCK_CACHE_DIR="$scope" DYLD_INSERT_LIBRARIES=/tmp/sherlock-counters.dylib \
-  target/release/sherlock --sync-rules >/dev/null
+  target/release/sherlock2 --sync-rules >/dev/null
 ```
 
 The 1 MiB replay can be reproduced with `scripts/benchmark.py --python /path/to/venv/bin/sherlock --previous "$baseline" --rounds 7 --body-kib 1024`. The compiler trial used `cargo rustc --release --locked -- -C target-cpu=native -C lto=fat -C codegen-units=8`. For the PGO trial, compile with `cargo rustc --release --locked -- -C profile-generate=/absolute/path/to/profiles`, run the catalog exercise and `scripts/check_http.py`, merge the raw profiles with `llvm-profdata merge`, and rebuild with `-C profile-use=/absolute/path/to/merged.profdata`. Repeat both the catalog and lookup measurements before changing release settings.

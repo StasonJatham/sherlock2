@@ -14,8 +14,8 @@ and can change as the catalogs evolve.
 | Social Analyzer | 373 |
 
 ```sh
-sherlock --sync-rules
-sherlock --list-sites
+sherlock2 --sync-rules
+sherlock2 --list-sites
 ```
 
 Normal lookups refresh the cached catalogs every 24 hours. An existing
@@ -46,9 +46,9 @@ WhatsMyName is archived, so its source data is expected to stay fixed.
 | Missing detection logic, provider session activation, or special provider functions | Retained for visibility where unique. These entries report an explicit inconclusive reason |
 
 ```sh
-sherlock 0000-0002-1825-0097 --id-type orcid --site ORCID --print-all
-sherlock example --site '{username}.com' --print-all
-sherlock example --site anilist.co --browser /path/to/chromium --print-all
+sherlock2 0000-0002-1825-0097 --id-type orcid --site ORCID --print-all
+sherlock2 example --site '{username}.com' --print-all
+sherlock2 example --site anilist.co --browser /path/to/chromium --print-all
 ```
 
 All applicable username rules are enabled by default, including adult sites and
@@ -68,11 +68,11 @@ The Rust CLI accepts every flag and alias from upstream Sherlock 0.16.2
 at commit `8d04b63`. These examples use the upstream flag names:
 
 ```sh
-sherlock user1 --site GitHub -d --no-color --timeout 2.5
-sherlock user1 -fo reports --txt --csv --xlsx
-sherlock user1 user2 --csv --print-all
-sherlock user1 -j ./data/sites.json --site GitHub
-sherlock user1 --local --site GitHub --dump-response
+sherlock2 user1 --site GitHub -d --no-color --timeout 2.5
+sherlock2 user1 -fo reports --txt --csv --xlsx
+sherlock2 user1 user2 --csv --print-all
+sherlock2 user1 -j ./data/sites.json --site GitHub
+sherlock2 user1 --local --site GitHub --dump-response
 ```
 
 | Flags | Behavior |

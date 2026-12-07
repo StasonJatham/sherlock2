@@ -5,13 +5,13 @@ description: Use Sherlock2 to check public profiles by username through its Rust
 
 # Sherlock2
 
-Use the `sherlock` executable. From a repository checkout the release binary is `target/release/sherlock` on macOS and Linux, or `target\release\sherlock.exe` on Windows.
+Use the `sherlock2` executable. From a repository checkout the release binary is `target/release/sherlock2` on macOS and Linux, or `target\release\sherlock2.exe` on Windows.
 
 ## CLI
 
 ```sh
-sherlock USERNAME --site GitHub --format json --print-all
-sherlock USERNAME --format json --print-all --no-cache
+sherlock2 USERNAME --site GitHub --format json --print-all
+sherlock2 USERNAME --format json --print-all --no-cache
 ```
 
 Start with the sites relevant to the request. Repeat `--site` to select more sites, or omit it to use the available catalog. Run `--list-sites` to discover exact site names. Use `--offline` to avoid refreshing rules while still querying providers. Use `--no-cache` to force a fresh lookup when freshness matters.
@@ -21,7 +21,7 @@ Prefer JSON when you need evidence or per-site outcomes. Use `--pipe` for candid
 ## Local HTTP API
 
 ```sh
-sherlock --http 8080
+sherlock2 --http 8080
 ```
 
 Start the server separately. Submit one literal username as a URL-encoded query parameter.

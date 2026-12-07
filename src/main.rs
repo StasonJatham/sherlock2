@@ -45,6 +45,7 @@ enum Format {
 
 #[derive(Parser)]
 #[command(
+    name = "sherlock2",
     version,
     about = "Check public profile URLs across Sherlock's site catalog"
 )]
@@ -533,16 +534,16 @@ mod tests {
     #[test]
     fn http_port_is_optional_and_conflicts_with_cli_lookups() {
         assert_eq!(
-            Args::try_parse_from(["sherlock", "--http"]).unwrap().http,
+            Args::try_parse_from(["sherlock2", "--http"]).unwrap().http,
             Some(8080)
         );
         assert_eq!(
-            Args::try_parse_from(["sherlock", "--http", "8085"])
+            Args::try_parse_from(["sherlock2", "--http", "8085"])
                 .unwrap()
                 .http,
             Some(8085)
         );
-        assert!(Args::try_parse_from(["sherlock", "--http", "8085", "alice"]).is_err());
+        assert!(Args::try_parse_from(["sherlock2", "--http", "8085", "alice"]).is_err());
     }
 
     #[test]
@@ -553,7 +554,7 @@ mod tests {
     #[test]
     fn sherlock_flags_and_aliases_are_accepted() {
         let args = [
-            "sherlock",
+            "sherlock2",
             "alice",
             "-d",
             "-fo=out",

@@ -13,7 +13,7 @@ import urllib.request
 
 
 def main():
-    binary = Path(sys.argv[1] if len(sys.argv) > 1 else "target/release/sherlock").resolve()
+    binary = Path(sys.argv[1] if len(sys.argv) > 1 else "target/release/sherlock2").resolve()
     seen = []
     requested = threading.Event()
     release = threading.Event()

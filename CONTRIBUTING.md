@@ -2,7 +2,7 @@
 
 ## Add a site rule
 
-Check [the bundled catalog](data/sites.json), [community rules](data/community.json), and the synced catalog for an existing profile URL. Run `sherlock --sync-rules` and `sherlock --list-sites` to see current site names. If a rule is maintained upstream, submit a fix there so the next sync can pick it up.
+Check [the bundled catalog](data/sites.json), [community rules](data/community.json), and the synced catalog for an existing profile URL. Run `sherlock2 --sync-rules` and `sherlock2 --list-sites` to see current site names. If a rule is maintained upstream, submit a fix there so the next sync can pick it up.
 
 Add a unique, readable site name to [data/community.json](data/community.json). Use a public HTTP(S) profile URL and put `{}` where the username belongs. If the site has a separate public profile endpoint, set `urlProbe` to that template and keep `url` as the human-facing profile. For example, a site that returns HTTP 404 for a missing profile can use this rule.
 

@@ -33,7 +33,7 @@ def measure(command, directory):
 def main():
     parser = argparse.ArgumentParser(description="Compare Sherlock on a loopback HTTP fixture")
     parser.add_argument("--python", type=pathlib.Path, required=True, help="upstream Sherlock executable")
-    parser.add_argument("--rust", type=pathlib.Path, default=pathlib.Path("target/release/sherlock"))
+    parser.add_argument("--rust", type=pathlib.Path, default=pathlib.Path("target/release/sherlock2"))
     parser.add_argument("--previous", type=pathlib.Path, help="optional previous Rust executable")
     parser.add_argument("--rust-jobs", type=int, nargs="+", help="compare Rust concurrency levels")
     parser.add_argument("--jobs", type=int, default=4, help="worker cap for both implementations")
