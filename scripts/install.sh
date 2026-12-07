@@ -56,19 +56,22 @@ install_sherlock2() {
     staged=
     trap 'if [ -n "$staged" ] && [ -f "$staged" ]; then rm "$staged"; fi; rm -r "$work"' EXIT
     if [ -n "${SHERLOCK2_SOURCE_DIR:-}" ]; then
-        manifest="$SHERLOCK2_SOURCE_DIR/Cargo.toml"
-        target="${CARGO_TARGET_DIR:-$SHERLOCK2_SOURCE_DIR/target}"
-        cargo build --locked --release --manifest-path "$manifest" --target-dir "$target"
-        binary="$target/release/sherlock2"
+        source=$SHERLOCK2_SOURCE_DIR
+        target=${CARGO_TARGET_DIR:-"$source/target"}
     else
-        cargo install --locked --git "https://github.com/$repository.git" \
-            --branch "$branch" --bin sherlock2 --root "$work/install" --target-dir "$work/target"
-        binary="$work/install/bin/sherlock2"
+        if ! command -v git >/dev/null 2>&1; then
+            printf '%s\n' 'Install Git before running this installer.' >&2
+            return 1
+        fi
+        source="$work/source"
+        target="$work/target"
+        git clone --quiet --depth 1 --branch "$branch" -- "https://github.com/$repository.git" "$source"
     fi
+    cargo build --locked --release --manifest-path "$source/Cargo.toml" --target-dir "$target"
     mkdir -p "$destination"
     destination=$(cd "$destination" && pwd -P)
     staged=$(mktemp "$destination/.sherlock2.XXXXXX")
-    install -m 755 "$binary" "$staged"
+    install -m 755 "$target/release/sherlock2" "$staged"
     mv -f "$staged" "$destination/sherlock2"
     configure_path
     printf 'Installed %s\n' "$destination/sherlock2"

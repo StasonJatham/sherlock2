@@ -6,7 +6,7 @@ A measured sync produced **17,224 deduplicated catalog entries**. See [rule cove
 
 ## Quickstart
 
-With Rust and Cargo installed, run this in Bash or Zsh on macOS or Linux:
+With Git and Rust installed, run this in Bash or Zsh on macOS or Linux:
 
 ```sh
 installer=$(curl -fsSL https://raw.githubusercontent.com/StasonJatham/sherlock2/refs/heads/main/scripts/install.sh) && eval "$installer"
