@@ -10,11 +10,11 @@ Use the `sherlock2` executable. From a repository checkout the release binary is
 ## CLI
 
 ```sh
-sherlock2 USERNAME --site GitHub --format json --print-all
+sherlock2 USERNAME --format json --print-all
 sherlock2 USERNAME --format json --print-all --no-cache
 ```
 
-Start with the sites relevant to the request. Repeat `--site` to select more sites, or omit it to use the available catalog. Run `--list-sites` to discover exact site names. Use `--offline` to avoid refreshing rules while still querying providers. Use `--no-cache` to force a fresh lookup when freshness matters.
+Omit `--site` to search all applicable rules in the available catalogs. Repeat `--site` to limit the search when the request names specific sites. Run `--list-sites` to discover exact site names. Use `--offline` to avoid refreshing rules while still querying providers. Use `--no-cache` to force a fresh lookup when freshness matters.
 
 Prefer JSON when you need evidence or per-site outcomes. Use `--pipe` for candidate URLs alone. It omits sites that produced other outcomes.
 

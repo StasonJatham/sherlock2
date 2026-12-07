@@ -6,14 +6,14 @@ A measured sync produced **17,224 deduplicated catalog entries**. See [rule cove
 
 ## Quickstart
 
-Install with Rust and Cargo, then try a lookup.
+Install with Rust and Cargo, then replace `NAME` with the username you want to search.
 
 ```sh
 cargo install --git https://github.com/StasonJatham/sherlock2 --locked
-sherlock2 sherlock-project --site GitHub
+sherlock2 NAME
 ```
 
-Use `--format json` for structured findings, `--pipe` for matching URLs, and `--sync-rules` to refresh the catalogs. Run `sherlock2 --http` to start the local API at `127.0.0.1:8080`. [CLI reference](docs/usage.md) · [OpenAPI](docs/openapi.json) · [Agent skill](skills/sherlock2/SKILL.md)
+By default, Sherlock2 searches all applicable rules in the synced catalogs. Use `--format json` for structured findings, `--pipe` for matching URLs, and `--sync-rules` to refresh the catalogs. Run `sherlock2 --http` to start the local API at `127.0.0.1:8080`. [CLI reference](docs/usage.md) · [OpenAPI](docs/openapi.json) · [Agent skill](skills/sherlock2/SKILL.md)
 
 ## Benchmarks
 
