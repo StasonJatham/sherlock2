@@ -1,6 +1,6 @@
 # Sherlock Rust performance audit
 
-Measured on Apple M4 with 16 GiB RAM, macOS 27.2.1, and Rust 1.96.0. The baseline is the Rust implementation immediately before this audit. Most CLI rows use 20 fresh processes per build. The warm HTTP rows at 17,224 and 24,000 rules use repeated polling over a single keep-alive connection for five and four seconds respectively. All controlled workloads use the default four lookup jobs.
+Measured on Apple M4 with 16 GiB RAM, macOS 27.2.1, and Rust 1.96.0. The baseline is the Rust implementation immediately before this audit. Most CLI rows use 20 fresh processes per build. The warm HTTP rows at 17,224 and 24,000 rules use repeated polling over a single keep-alive connection for five and four seconds respectively. The historical controlled workloads used four lookup jobs.
 
 ## Cold lookup comparison
 

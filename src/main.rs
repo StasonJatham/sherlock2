@@ -151,9 +151,9 @@ struct Args {
     ignore_exclusions: bool,
     #[arg(long, help = "Use upstream's default site filtering")]
     upstream_defaults: bool,
-    #[arg(long, default_value = "60", value_parser = parse_timeout, help = "Request timeout in seconds, including fractional seconds")]
+    #[arg(long, default_value = "15", value_parser = parse_timeout, help = "Request timeout in seconds, including fractional seconds")]
     timeout: Duration,
-    #[arg(long, default_value_t = 4, value_parser = clap::value_parser!(u32).range(1..=64), help = "Maximum concurrent requests")]
+    #[arg(long, default_value_t = 16, value_parser = clap::value_parser!(u32).range(1..=64), help = "Maximum concurrent requests")]
     jobs: u32,
     #[arg(long, value_enum, default_value = "text", help = "Report format")]
     format: Format,
@@ -555,6 +555,13 @@ async fn run(args: Args) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn default_lookup_bounds() {
+        let args = Args::try_parse_from(["sherlock2", "alice"]).unwrap();
+        assert_eq!(args.jobs, 16);
+        assert_eq!(args.timeout, Duration::from_secs(15));
+    }
 
     #[test]
     fn http_port_is_optional_and_conflicts_with_cli_lookups() {

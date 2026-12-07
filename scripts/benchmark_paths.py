@@ -110,10 +110,10 @@ def main():
                 })
                 if size > 4096:
                     path.write_text(json.dumps({"catalog": catalog_data, "exclusions": "", "imports": []}))
-                    options = ["--offline", "--timeout", "8"]
+                    options = ["--offline", "--timeout", "8", "--jobs", "4"]
                 else:
                     catalog.write_text(catalog_data)
-                    options = ["--site-data", catalog, "--timeout", "8"]
+                    options = ["--site-data", catalog, "--timeout", "8", "--jobs", "4"]
                 expected = {f"http://127.0.0.1:{profiles.server_port}/{i}/example" for i in range(0, size, 16)}
                 if not args.poll_seconds:
                     cli(f"cold lookup {size}", [*options, "example", "--pipe", "--no-cache"], expected=expected)

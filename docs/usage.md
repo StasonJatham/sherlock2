@@ -62,6 +62,12 @@ to commit `79a5164` of the upstream exclusions branch. Additional catalogs
 are downloaded into the local cache. Set `SHERLOCK_CACHE_DIR` to override
 its location.
 
+## Lookup speed
+
+Sherlock2 defaults to 16 concurrent jobs and a 15-second request timeout.
+Use `--jobs 4` to lower resource use or `--timeout 60` for slower providers.
+A timed-out check is inconclusive.
+
 ## CLI compatibility
 
 The Rust CLI accepts every flag and alias from upstream Sherlock 0.16.2
