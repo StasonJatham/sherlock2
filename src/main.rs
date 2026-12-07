@@ -154,7 +154,7 @@ struct Args {
     upstream_defaults: bool,
     #[arg(long, default_value = "15", value_parser = parse_timeout, help = "Request timeout in seconds, including fractional seconds")]
     timeout: Duration,
-    #[arg(long, default_value_t = 15, value_parser = clap::value_parser!(u32).range(1..=64), help = "Maximum concurrent requests")]
+    #[arg(long, default_value_t = 15, value_parser = clap::value_parser!(u32).range(1..=100), help = "Maximum concurrent requests")]
     jobs: u32,
     #[arg(long, value_enum, default_value = "text", help = "Report format")]
     format: Format,
@@ -568,6 +568,13 @@ mod tests {
         let args = Args::try_parse_from(["sherlock2", "alice"]).unwrap();
         assert_eq!(args.jobs, 15);
         assert_eq!(args.timeout, Duration::from_secs(15));
+    }
+
+    #[test]
+    fn jobs_can_be_raised_to_one_hundred() {
+        let args = Args::try_parse_from(["sherlock2", "alice", "--jobs", "100"]).unwrap();
+        assert_eq!(args.jobs, 100);
+        assert!(Args::try_parse_from(["sherlock2", "alice", "--jobs", "101"]).is_err());
     }
 
     #[test]
