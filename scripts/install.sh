@@ -37,7 +37,7 @@ configure_path() {
 
 install_sherlock2() {
     if [ "$#" -gt 2 ]; then
-        printf '%s\n' 'Usage: install.sh [OWNER/REPO [REF]]' >&2
+        printf '%s\n' 'Usage: install.sh [OWNER/REPO [BRANCH]]' >&2
         return 2
     fi
     case "$(uname -s)" in
@@ -50,7 +50,7 @@ install_sherlock2() {
     fi
 
     repository=${1:-StasonJatham/sherlock2}
-    ref=${2:-main}
+    branch=${2:-main}
     destination=${SHERLOCK2_INSTALL_DIR:-"$HOME/.local/bin"}
     work=$(mktemp -d)
     staged=
@@ -61,12 +61,13 @@ install_sherlock2() {
         cargo build --locked --release --manifest-path "$manifest" --target-dir "$target"
         binary="$target/release/sherlock2"
     else
-        cargo install --locked --git "https://github.com/$repository.git"             --rev "$ref" --bin sherlock2 --root "$work/install" --target-dir "$work/target"
+        cargo install --locked --git "https://github.com/$repository.git" \
+            --branch "$branch" --bin sherlock2 --root "$work/install" --target-dir "$work/target"
         binary="$work/install/bin/sherlock2"
     fi
     mkdir -p "$destination"
     destination=$(cd "$destination" && pwd -P)
-    staged=$(mktemp "$destination/.crt-sh.XXXXXX")
+    staged=$(mktemp "$destination/.sherlock2.XXXXXX")
     install -m 755 "$binary" "$staged"
     mv -f "$staged" "$destination/sherlock2"
     configure_path
