@@ -6,12 +6,19 @@ A measured sync produced **17,224 deduplicated catalog entries**. See [rule cove
 
 ## Quickstart
 
-Install with Rust and Cargo, then replace `NAME` with the username you want to search.
+With Rust and Cargo installed, run this in Bash or Zsh on macOS or Linux:
 
 ```sh
-cargo install --git https://github.com/StasonJatham/sherlock2 --locked
+installer=$(curl -fsSL https://raw.githubusercontent.com/StasonJatham/sherlock2/refs/heads/main/scripts/install.sh) && eval "$installer"
 sherlock2 NAME
 ```
+
+Replace `NAME` with the username you want to search. The installer updates
+PATH in this terminal and your shell profile for future terminals.
+Run it again to update. Set `SHERLOCK2_INSTALL_DIR` to change the default
+install directory, `~/.local/bin`.
+
+On Windows, run `cargo install --git https://github.com/StasonJatham/sherlock2 --locked`.
 
 By default, Sherlock2 searches all applicable rules in the synced catalogs. Use `--format json` for structured findings, `--pipe` for matching URLs, and `--sync-rules` to refresh the catalogs. Run `sherlock2 --http` to start the local API at `127.0.0.1:8080`. [CLI reference](docs/usage.md) · [OpenAPI](docs/openapi.json) · [Agent skill](skills/sherlock2/SKILL.md)
 
