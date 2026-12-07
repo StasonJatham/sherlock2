@@ -1,12 +1,16 @@
 use crate::{
-    catalog::Site,
+    catalog::{RequestMethod, Site, Transport},
     probe::{self, Finding, Lookup},
     result_cache::{Cache, Entry},
     timing::Timing,
 };
 use anyhow::Result;
-use futures_util::{StreamExt, stream::FuturesUnordered};
-use std::{future::pending, time::Duration};
+use futures_util::{
+    StreamExt,
+    future::{AbortHandle, AbortRegistration, Abortable},
+    stream::FuturesUnordered,
+};
+use std::{collections::VecDeque, future::pending, time::Duration};
 use tokio::time::{Instant, sleep_until};
 
 const SLOW_AFTER: Duration = Duration::from_secs(2);
@@ -14,10 +18,27 @@ const DEFAULT_FOREGROUND: usize = 12;
 const MAX_BACKGROUND: usize = 10;
 pub(crate) const DEFAULT_JOBS: u32 = (DEFAULT_FOREGROUND + MAX_BACKGROUND) as u32;
 
+enum Lane {
+    Regular(Option<AbortHandle>),
+    Background,
+    Parking,
+}
+
 struct Active {
     index: usize,
     started: Instant,
-    background: bool,
+    lane: Lane,
+}
+
+fn can_defer(site: &Site) -> bool {
+    !site.browser
+        && site.transport == Transport::Http
+        && matches!(
+            site.method,
+            None | Some(RequestMethod::Get | RequestMethod::Head)
+        )
+        && site.payload.is_none()
+        && site.request_form.is_none()
 }
 
 async fn check_site<'a>(
@@ -25,8 +46,15 @@ async fn check_site<'a>(
     username: &'a str,
     site: &'a Site,
     lookup: &Lookup,
-) -> (usize, Finding<'a>) {
-    (index, probe::check(username, site, lookup).await)
+    registration: Option<AbortRegistration>,
+) -> (usize, Option<Finding<'a>>) {
+    let check = probe::check(username, site, lookup);
+    let result = if let Some(registration) = registration {
+        Abortable::new(check, registration).await.ok()
+    } else {
+        Some(check.await)
+    };
+    (index, result)
 }
 
 pub(crate) struct Search {
@@ -41,7 +69,7 @@ impl Search {
         username: &'a str,
         cache: Option<&Cache>,
         cache_required: bool,
-        mut update_background: impl FnMut(usize),
+        mut update_background: impl FnMut(usize, usize),
         mut emit: impl FnMut(&Finding<'_>) -> Result<()>,
     ) -> Result<()> {
         let entry = cache.map(|cache| cache.entry(username));
@@ -73,42 +101,83 @@ impl Search {
         let reserve = MAX_BACKGROUND.min(self.jobs.saturating_sub(DEFAULT_FOREGROUND));
         let foreground = self.jobs - reserve;
         let mut active = Vec::<Active>::with_capacity(self.jobs);
+        let mut deferred = VecDeque::new();
         let mut results = FuturesUnordered::new();
         loop {
             let now = Instant::now();
-            let mut background = active.iter().filter(|job| job.background).count();
-            if queue.peek().is_some() {
-                for job in &mut active {
-                    if background == reserve {
-                        break;
-                    }
-                    if !job.background && now.duration_since(job.started) >= SLOW_AFTER {
-                        job.background = true;
+            let mut background = active
+                .iter()
+                .filter(|job| matches!(job.lane, Lane::Background))
+                .count();
+            let parking = active
+                .iter()
+                .filter(|job| matches!(job.lane, Lane::Parking))
+                .count();
+            let open = foreground.saturating_sub(active.len() - background - parking);
+            let mut needed = queue.len().saturating_sub(open);
+            for job in &mut active {
+                if needed == 0 {
+                    break;
+                }
+                if now.duration_since(job.started) < SLOW_AFTER {
+                    continue;
+                }
+                if let Lane::Regular(abort) = &job.lane {
+                    if background < reserve {
+                        job.lane = Lane::Background;
                         background += 1;
+                    } else if let Some(abort) = abort {
+                        abort.abort();
+                        job.lane = Lane::Parking;
+                    } else {
+                        continue;
                     }
+                    needed -= 1;
                 }
             }
-            update_background(background);
-            while active.len() - background < foreground {
-                let Some((index, site)) = queue.next() else {
+            while background < reserve {
+                let Some((index, site)) = deferred.pop_front() else {
                     break;
                 };
                 active.push(Active {
                     index,
                     started: Instant::now(),
-                    background: false,
+                    lane: Lane::Background,
                 });
-                results.push(check_site(index, username, site, &self.lookup));
+                results.push(check_site(index, username, site, &self.lookup, None));
+                background += 1;
+            }
+            update_background(background, deferred.len());
+            while active.len() - background < foreground {
+                let Some((index, site)) = queue.next() else {
+                    break;
+                };
+                let (abort, registration) = if reserve > 0 && can_defer(site) {
+                    let (abort, registration) = AbortHandle::new_pair();
+                    (Some(abort), Some(registration))
+                } else {
+                    (None, None)
+                };
+                active.push(Active {
+                    index,
+                    started: Instant::now(),
+                    lane: Lane::Regular(abort),
+                });
+                results.push(check_site(
+                    index,
+                    username,
+                    site,
+                    &self.lookup,
+                    registration,
+                ));
             }
             if active.is_empty() {
                 break;
             }
-            let promotion = if background < reserve && queue.peek().is_some() {
-                active
-                    .iter()
-                    .filter(|job| !job.background)
-                    .map(|job| job.started + SLOW_AFTER)
-                    .min()
+            let promotion = if queue.peek().is_some() {
+                active.iter().filter(|job| {
+                    matches!(&job.lane, Lane::Regular(abort) if background < reserve || abort.is_some())
+                }).map(|job| job.started + SLOW_AFTER).min()
             } else {
                 None
             };
@@ -126,6 +195,14 @@ impl Search {
                 .position(|job| job.index == index)
                 .ok_or_else(|| anyhow::anyhow!("completed lookup is missing from queue"))?;
             let job = active.swap_remove(position);
+            let Some(finding) = finding else {
+                let site = self
+                    .sites
+                    .get(index)
+                    .ok_or_else(|| anyhow::anyhow!("deferred site is missing"))?;
+                deferred.push_back((index, site));
+                continue;
+            };
             if finding.verdict != probe::Verdict::Skipped {
                 timing.record(&finding.site, job.started.elapsed());
             }

@@ -12,6 +12,7 @@ pub(crate) struct Progress {
     completed: Cell<usize>,
     skipped: Cell<usize>,
     background: Cell<usize>,
+    queued: Cell<usize>,
     visible: Cell<bool>,
 }
 
@@ -23,6 +24,7 @@ impl Progress {
             completed: Cell::new(0),
             skipped: Cell::new(0),
             background: Cell::new(0),
+            queued: Cell::new(0),
             visible: Cell::new(false),
         }
     }
@@ -34,8 +36,9 @@ impl Progress {
         }
     }
 
-    pub(crate) fn set_background(&self, count: usize) {
+    pub(crate) fn set_background(&self, count: usize, queued: usize) {
         self.background.set(count);
+        self.queued.set(queued);
     }
 
     pub(crate) fn clear(&self) {
@@ -50,11 +53,12 @@ impl Progress {
         let _ = match self.total {
             Some(total) => write!(
                 output,
-                "\r\x1b[K{frame} Sites: {}/{} ({} skipped, {} in background)",
+                "\r\x1b[K{frame} Sites: {}/{} ({} skipped, {} background, {} queued)",
                 self.completed.get(),
                 total,
                 self.skipped.get(),
-                self.background.get()
+                self.background.get(),
+                self.queued.get()
             ),
             None => write!(output, "\r\x1b[K{frame} Loading rules"),
         }

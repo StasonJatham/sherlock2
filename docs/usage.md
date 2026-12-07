@@ -70,6 +70,10 @@ another site. The default allows up to 22 concurrent checks.
 Set `--jobs` to a total of up to 100. The scheduler reserves up to 10 slots
 for slow checks from the part of that budget above 12.
 
+If background slots are full and untried sites are still queued, a slow
+read-only HTTP request can be cancelled and queued for one background retry. The progress line shows active background checks and checks queued
+for retry. The scan finishes after all scheduled checks report a result.
+
 Sherlock2 uses recent per-site lookup durations to prioritize faster sites on
 later runs. It records a weighted average in milliseconds in
 `.sherlock2-latency-ms.json` in the project directory when run from a checkout.

@@ -521,7 +521,7 @@ async fn run(args: Args) -> Result<()> {
                 username,
                 cache.as_ref(),
                 false,
-                |background| progress.set_background(background),
+                |background, queued| progress.set_background(background, queued),
                 |finding| {
                     progress.advance(finding.verdict == Verdict::Skipped);
                     found += usize::from(finding.verdict == Verdict::Found);
