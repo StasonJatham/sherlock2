@@ -70,9 +70,11 @@ another site. The default allows up to 22 concurrent checks.
 Set `--jobs` to a total of up to 100. The scheduler reserves up to 10 slots
 for slow checks from the part of that budget above 12.
 
-If background slots are full and untried sites are still queued, a slow
-read-only HTTP request can be cancelled and queued for one background retry. The progress line shows active background checks and checks queued
-for retry. The scan finishes after all scheduled checks report a result.
+If background slots are full and there are untried sites, slow read-only
+response bodies can be queued for one retry. A retry is eligible after
+response headers arrive. The retry queue holds at most as many entries as
+there are background slots. The progress line shows active background checks
+and queued retries.
 
 Sherlock2 uses recent per-site lookup durations to prioritize faster sites on
 later runs. It records a weighted average in milliseconds in
@@ -81,8 +83,23 @@ Installed use elsewhere stores it in the cache directory. An explicit
 `SHERLOCK_CACHE_DIR` also directs timing data to that cache. Skipped checks and
 cached results do not update timings.
 
-Use `--jobs 4` to lower resource use or `--timeout 60` for slower providers.
-A timed-out check is inconclusive.
+Connection setup, including DNS, has a four-second budget or the
+`--timeout` value when it is shorter. Use `--jobs 4` to lower resource use
+or `--timeout 60` to give slow responses more time. A timed-out check is
+inconclusive.
+
+## Custom DNS resolver
+
+Use a DNS-over-HTTPS JSON endpoint with a literal-IP HTTPS URL. For example:
+
+```sh
+sherlock2 NAME --dns-over-https https://1.1.1.1/dns-query
+```
+
+This applies only to Sherlock2. The selected provider receives hostname
+queries. Browser rendering and DNS handled by remote proxies use their own
+resolvers. The IP-address URL lets the resolver work even when system DNS
+is unavailable. [Cloudflare DNS JSON API](https://developers.cloudflare.com/1.1.1.1/encryption/dns-over-https/make-api-requests/dns-json/)
 
 ## CLI compatibility
 

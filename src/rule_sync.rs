@@ -136,7 +136,11 @@ fn store(directory: &Path, path: &Path, snapshot: &Snapshot) -> Result<()> {
     Ok(())
 }
 
-pub(crate) async fn load(refresh: bool, force: bool) -> Result<Option<Snapshot>> {
+pub(crate) async fn load(
+    refresh: bool,
+    force: bool,
+    resolver: Option<&std::sync::Arc<crate::dns::Doh>>,
+) -> Result<Option<Snapshot>> {
     let Some(directory) = cache_dir() else {
         ensure!(!force, "no cache directory; set SHERLOCK_CACHE_DIR");
         return Ok(None);
@@ -179,11 +183,14 @@ pub(crate) async fn load(refresh: bool, force: bool) -> Result<Option<Snapshot>>
             return Ok(None);
         }
         fs::write(attempt, [])?;
-        let client = Client::builder()
-            .user_agent(concat!("sherlock-rust/", env!("CARGO_PKG_VERSION")))
-            .timeout(Duration::from_secs(4))
-            .redirect(Policy::none())
-            .build()?;
+        let client = crate::dns::configure(
+            Client::builder()
+                .user_agent(concat!("sherlock-rust/", env!("CARGO_PKG_VERSION")))
+                .timeout(Duration::from_secs(4))
+                .redirect(Policy::none()),
+            resolver,
+        )
+        .build()?;
         let (sherlock, maigret, wmn, social) = tokio::try_join!(
             download(&client, CATALOG_URL, MAX_CATALOG_BYTES),
             download(&client, MAIGRET_URL, MAX_EXTERNAL_CATALOG_BYTES),

@@ -14,6 +14,7 @@ mod api;
 mod bounded;
 mod catalog;
 mod catalog_import;
+mod dns;
 mod legacy;
 mod output_file;
 mod probe;
@@ -35,6 +36,7 @@ use std::{
     ffi::OsString,
     io::{self, BufWriter, IsTerminal, Write},
     path::PathBuf,
+    sync::Arc,
     time::Duration,
 };
 
@@ -152,6 +154,12 @@ struct Args {
     ignore_exclusions: bool,
     #[arg(long, help = "Use upstream's default site filtering")]
     upstream_defaults: bool,
+    #[arg(
+        long,
+        value_name = "HTTPS_URL",
+        help = "Use an IP-address DNS-over-HTTPS JSON endpoint instead of the system resolver"
+    )]
+    dns_over_https: Option<url::Url>,
     #[arg(long, default_value = "15", value_parser = parse_timeout, help = "Request timeout in seconds, including fractional seconds")]
     timeout: Duration,
     #[arg(long, default_value_t = search::DEFAULT_JOBS, value_parser = clap::value_parser!(u32).range(1..=100), help = "Maximum concurrent requests")]
@@ -221,22 +229,29 @@ fn parse_timeout(value: &str) -> Result<Duration, String> {
     Ok(timeout)
 }
 
-fn client(timeout: Duration, redirects: Policy, proxy: Option<&str>) -> Result<Client> {
+fn client(
+    timeout: Duration,
+    redirects: Policy,
+    proxy: Option<&str>,
+    resolver: Option<&Arc<dns::Doh>>,
+) -> Result<Client> {
     let mut builder = Client::builder()
         .user_agent(concat!("sherlock-rust/", env!("CARGO_PKG_VERSION")))
         .timeout(timeout)
+        .connect_timeout(timeout.min(dns::CONNECT_BUDGET))
         .redirect(redirects)
         .no_proxy();
     if let Some(proxy) = proxy {
         builder = builder.proxy(Proxy::all(proxy).map_err(reqwest::Error::without_url)?);
     }
-    Ok(builder.build()?)
+    Ok(dns::configure(builder, resolver).build()?)
 }
 
 fn network_proxy(
     timeout: Duration,
     proxy: Option<&str>,
     schemes: &[&str],
+    resolver: Option<&Arc<dns::Doh>>,
 ) -> Result<Option<Client>> {
     proxy
         .map(|proxy| {
@@ -247,7 +262,7 @@ fn network_proxy(
                 "network proxy requires one of: {}",
                 schemes.join(", ")
             );
-            client(timeout, Policy::none(), Some(proxy))
+            client(timeout, Policy::none(), Some(proxy), resolver)
         })
         .transpose()
 }
@@ -275,8 +290,17 @@ fn normalize_arguments(
     })
 }
 
-#[tokio::main(flavor = "current_thread")]
-async fn main() -> Result<()> {
+fn main() -> Result<()> {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .max_blocking_threads(32)
+        .build()?;
+    let result = runtime.block_on(run_cli());
+    runtime.shutdown_timeout(Duration::from_millis(200));
+    result
+}
+
+async fn run_cli() -> Result<()> {
     let args = Args::parse_from(normalize_arguments(std::env::args_os()));
     let pipe = args.pipe;
     match run(args).await {
@@ -297,6 +321,12 @@ async fn run(args: Args) -> Result<()> {
         !args.pipe || args.format == Format::Text,
         "--pipe requires text output"
     );
+    let resolver = args
+        .dns_over_https
+        .clone()
+        .map(dns::Doh::new)
+        .transpose()?
+        .map(Arc::new);
     let show_progress = args.format == Format::Text
         && !args.pipe
         && !args.dump_response
@@ -310,7 +340,12 @@ async fn run(args: Args) -> Result<()> {
             let custom = if args.local {
                 None
             } else if let Some(source) = args.json_source.as_deref() {
-                let catalog_client = client(Duration::from_secs(30), Policy::limited(5), None)?;
+                let catalog_client = client(
+                    Duration::from_secs(30),
+                    Policy::limited(5),
+                    None,
+                    resolver.as_ref(),
+                )?;
                 Some(rule_sync::load_catalog(source, &catalog_client).await?)
             } else {
                 args.site_data
@@ -319,7 +354,12 @@ async fn run(args: Args) -> Result<()> {
                     .transpose()?
             };
             let snapshot = if custom.is_none() && !args.local {
-                rule_sync::load(!args.offline && !args.list_sites, args.sync_rules).await?
+                rule_sync::load(
+                    !args.offline && !args.list_sites,
+                    args.sync_rules,
+                    resolver.as_ref(),
+                )
+                .await?
             } else {
                 None
             };
@@ -394,14 +434,30 @@ async fn run(args: Args) -> Result<()> {
             }
         }),
         args.proxy.as_deref(),
+        resolver.as_ref(),
     )?;
     let no_redirect = if uses_no_redirect {
-        client(args.timeout, Policy::none(), args.proxy.as_deref())?
+        client(
+            args.timeout,
+            Policy::none(),
+            args.proxy.as_deref(),
+            resolver.as_ref(),
+        )?
     } else {
         follow.clone()
     };
-    let tor = network_proxy(args.timeout, args.tor_proxy.as_deref(), &["socks5h"])?;
-    let i2p = network_proxy(args.timeout, args.i2p_proxy.as_deref(), &["http", "https"])?;
+    let tor = network_proxy(
+        args.timeout,
+        args.tor_proxy.as_deref(),
+        &["socks5h"],
+        resolver.as_ref(),
+    )?;
+    let i2p = network_proxy(
+        args.timeout,
+        args.i2p_proxy.as_deref(),
+        &["http", "https"],
+        resolver.as_ref(),
+    )?;
     let directory = rule_sync::cache_dir().map(|directory| directory.join("results-v1"));
     let cache = if args.no_cache || args.dump_response {
         None
@@ -430,6 +486,10 @@ async fn run(args: Args) -> Result<()> {
                         catalog::COMMUNITY.as_bytes(),
                         selection.as_bytes(),
                         args.id_type.as_bytes(),
+                        args.dns_over_https
+                            .as_ref()
+                            .map_or("", url::Url::as_str)
+                            .as_bytes(),
                         &args.timeout.as_nanos().to_le_bytes(),
                         &args.jobs.to_le_bytes(),
                         args.proxy.as_deref().unwrap_or("").as_bytes(),
@@ -462,6 +522,7 @@ async fn run(args: Args) -> Result<()> {
         lookup: probe::Lookup {
             follow,
             no_redirect,
+            resolver,
             tor,
             i2p,
             browser: args.browser.clone(),

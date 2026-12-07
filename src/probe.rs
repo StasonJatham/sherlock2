@@ -9,6 +9,10 @@ use memchr::memmem::Finder;
 use reqwest::{Client, Method, Response, StatusCode};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
 use std::{
     borrow::Cow,
     io::Write,
@@ -71,6 +75,7 @@ pub(crate) struct ResponseDump {
 
 pub(crate) struct Lookup {
     pub(crate) follow: Client,
+    pub(crate) resolver: Option<Arc<crate::dns::Doh>>,
     pub(crate) no_redirect: Client,
     pub(crate) tor: Option<Client>,
     pub(crate) i2p: Option<Client>,
@@ -92,7 +97,12 @@ pub(crate) fn private_network(url: &Url) -> Option<Transport> {
     }
 }
 
-pub(crate) async fn check<'a>(username: &'a str, site: &'a Site, lookup: &Lookup) -> Finding<'a> {
+pub(crate) async fn check<'a>(
+    username: &'a str,
+    site: &'a Site,
+    lookup: &Lookup,
+    headers_received: Option<&AtomicBool>,
+) -> Finding<'a> {
     let mut finding = Finding {
         username: Cow::Borrowed(username),
         site: Cow::Borrowed(&site.name),
@@ -107,7 +117,7 @@ pub(crate) async fn check<'a>(username: &'a str, site: &'a Site, lookup: &Lookup
         upstream_excluded: site.upstream_excluded,
         nsfw: site.nsfw,
     };
-    match inspect(username, site, lookup, &mut finding).await {
+    match inspect(username, site, lookup, &mut finding, headers_received).await {
         Ok(verdict) => finding.verdict = verdict,
         Err(error) => finding.detail = Some(format!("{error:#}")),
     }
@@ -119,6 +129,7 @@ async fn inspect(
     site: &Site,
     lookup: &Lookup,
     finding: &mut Finding<'_>,
+    headers_received: Option<&AtomicBool>,
 ) -> Result<Verdict> {
     if site.identifier_type.as_deref().unwrap_or("username") != lookup.identifier_type {
         finding.detail = Some(format!(
@@ -192,15 +203,21 @@ async fn inspect(
         );
         let host = url.host_str().context("missing DNS name")?;
         let started = Instant::now();
-        let address = timeout(lookup.timeout, tokio::net::lookup_host((host, 0)))
-            .await
-            .context("DNS lookup timed out")?;
+        let connected = timeout(lookup.timeout.min(crate::dns::CONNECT_BUDGET), async {
+            if let Some(resolver) = &lookup.resolver {
+                Ok::<_, anyhow::Error>(!resolver.lookup(host).await?.is_empty())
+            } else {
+                Ok(tokio::net::lookup_host((host, 0)).await?.next().is_some())
+            }
+        })
+        .await
+        .context("DNS lookup timed out")??;
         finding.response_time_s = Some(started.elapsed().as_secs_f64());
         finding.detail = Some(
-            if address.is_ok_and(|mut addresses| addresses.next().is_some()) {
+            if connected {
                 "DNS name resolves; this is a domain lead"
             } else {
-                "no address returned by the local resolver"
+                "DNS resolver returned no addresses"
             }
             .into(),
         );
@@ -278,6 +295,9 @@ async fn inspect(
             .send()
             .await
             .map_err(reqwest::Error::without_url)?;
+    }
+    if let Some(flag) = headers_received {
+        flag.store(true, Ordering::Relaxed);
     }
     let status = response.status();
     finding.response_time_s = Some(started.elapsed().as_secs_f64());

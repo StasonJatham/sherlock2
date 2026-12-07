@@ -10,16 +10,30 @@ use futures_util::{
     future::{AbortHandle, AbortRegistration, Abortable},
     stream::FuturesUnordered,
 };
-use std::{collections::VecDeque, future::pending, time::Duration};
+use std::{
+    collections::VecDeque,
+    future::pending,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Duration,
+};
 use tokio::time::{Instant, sleep_until};
 
 const SLOW_AFTER: Duration = Duration::from_secs(2);
+const RETRY_POLL: Duration = Duration::from_millis(200);
 const DEFAULT_FOREGROUND: usize = 12;
 const MAX_BACKGROUND: usize = 10;
 pub(crate) const DEFAULT_JOBS: u32 = (DEFAULT_FOREGROUND + MAX_BACKGROUND) as u32;
 
+struct Deferrable {
+    abort: AbortHandle,
+    headers_received: Arc<AtomicBool>,
+}
+
 enum Lane {
-    Regular(Option<AbortHandle>),
+    Regular(Option<Deferrable>),
     Background,
     Parking,
 }
@@ -46,13 +60,17 @@ async fn check_site<'a>(
     username: &'a str,
     site: &'a Site,
     lookup: &Lookup,
-    registration: Option<AbortRegistration>,
+    retry: Option<(AbortRegistration, Arc<AtomicBool>)>,
 ) -> (usize, Option<Finding<'a>>) {
-    let check = probe::check(username, site, lookup);
-    let result = if let Some(registration) = registration {
-        Abortable::new(check, registration).await.ok()
+    let result = if let Some((registration, headers_received)) = retry {
+        Abortable::new(
+            probe::check(username, site, lookup, Some(&headers_received)),
+            registration,
+        )
+        .await
+        .ok()
     } else {
-        Some(check.await)
+        Some(probe::check(username, site, lookup, None).await)
     };
     (index, result)
 }
@@ -113,6 +131,7 @@ impl Search {
                 .iter()
                 .filter(|job| matches!(job.lane, Lane::Parking))
                 .count();
+            let mut retry_slots = reserve.saturating_sub(deferred.len() + parking);
             let open = foreground.saturating_sub(active.len() - background - parking);
             let mut needed = queue.len().saturating_sub(open);
             for job in &mut active {
@@ -126,9 +145,13 @@ impl Search {
                     if background < reserve {
                         job.lane = Lane::Background;
                         background += 1;
-                    } else if let Some(abort) = abort {
-                        abort.abort();
+                    } else if let Some(retry) = abort
+                        && retry_slots > 0
+                        && retry.headers_received.load(Ordering::Relaxed)
+                    {
+                        retry.abort.abort();
                         job.lane = Lane::Parking;
+                        retry_slots -= 1;
                     } else {
                         continue;
                     }
@@ -152,9 +175,16 @@ impl Search {
                 let Some((index, site)) = queue.next() else {
                     break;
                 };
-                let (abort, registration) = if reserve > 0 && can_defer(site) {
+                let (abort, retry) = if reserve > 0 && can_defer(site) {
                     let (abort, registration) = AbortHandle::new_pair();
-                    (Some(abort), Some(registration))
+                    let headers_received = Arc::new(AtomicBool::new(false));
+                    (
+                        Some(Deferrable {
+                            abort,
+                            headers_received: Arc::clone(&headers_received),
+                        }),
+                        Some((registration, headers_received)),
+                    )
                 } else {
                     (None, None)
                 };
@@ -163,21 +193,22 @@ impl Search {
                     started: Instant::now(),
                     lane: Lane::Regular(abort),
                 });
-                results.push(check_site(
-                    index,
-                    username,
-                    site,
-                    &self.lookup,
-                    registration,
-                ));
+                results.push(check_site(index, username, site, &self.lookup, retry));
             }
             if active.is_empty() {
                 break;
             }
             let promotion = if queue.peek().is_some() {
-                active.iter().filter(|job| {
-                    matches!(&job.lane, Lane::Regular(abort) if background < reserve || abort.is_some())
-                }).map(|job| job.started + SLOW_AFTER).min()
+                active
+                    .iter()
+                    .filter_map(|job| match &job.lane {
+                        Lane::Regular(_) if background < reserve => Some(job.started + SLOW_AFTER),
+                        Lane::Regular(Some(_)) if retry_slots > 0 => {
+                            Some((job.started + SLOW_AFTER).max(now + RETRY_POLL))
+                        }
+                        _ => None,
+                    })
+                    .min()
             } else {
                 None
             };
