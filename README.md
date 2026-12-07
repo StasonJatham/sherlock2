@@ -20,7 +20,7 @@ install directory, `~/.local/bin`.
 
 On Windows, run `cargo install --git https://github.com/StasonJatham/sherlock2 --locked`.
 
-By default, Sherlock2 searches all applicable rules in the synced catalogs. Interactive text scans show a live site count on stderr. By default, up to 64 checks run concurrently. Slow checks can move to a background queue, and later runs prioritize sites by their recorded response times. Use `--format json` for structured findings, `--pipe` for matching URLs, and `--sync-rules` to refresh the catalogs. Run `sherlock2 --http` to start the local API at `127.0.0.1:8080`. [CLI reference](docs/usage.md) · [OpenAPI](docs/openapi.json) · [Agent skill](skills/sherlock2/SKILL.md)
+By default, Sherlock2 searches all applicable rules in the synced catalogs. Interactive text scans show a live site count on stderr. By default, 12 regular checks run in parallel, with up to 3 additional checks in the background. Slow checks can move to a background queue, and later runs prioritize sites by their recorded response times. Use `--format json` for structured findings, `--pipe` for matching URLs, and `--sync-rules` to refresh the catalogs. Run `sherlock2 --http` to start the local API at `127.0.0.1:8080`. [CLI reference](docs/usage.md) · [OpenAPI](docs/openapi.json) · [Agent skill](skills/sherlock2/SKILL.md)
 
 ## Benchmarks
 
